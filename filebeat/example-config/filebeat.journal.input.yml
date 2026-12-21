@@ -3,9 +3,9 @@
   paths:
     - /var/log/journal
   include_matches:
-    - syslog.priority=1
-    - syslog.priority=2
-    - syslog.priority=3
+    - PRIORITY=1
+    - PRIORITY=2
+    - PRIORITY=3
   processors:
     - add_fields:
         target: "host"

@@ -1,5 +1,9 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 2.0.1
+
+- Fix the example journald input, which sent no logs with Filebeat 9. Filebeat 9 passes `include_matches` to journalctl, which only accepts journal field names, so `syslog.priority=1` fails with "Failed to add match … Invalid argument". If you copied the example, replace the three `syslog.priority=N` lines in `filebeat.journal.input.yml` in the add-on config folder with `PRIORITY=N`. The same applies to any other Filebeat field names you use in `include_matches`.
+
 ## 2.0.0
 
 ### Breaking changes
