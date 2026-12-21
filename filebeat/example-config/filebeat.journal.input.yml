@@ -23,7 +23,7 @@
         when:
           and:
             - not.equals.container.name: "hassio_supervisor"
-            - regexp.message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[ 	]+INFO.*"
+            - regexp.message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+-][0-9]{2}:?[0-9]{2}|Z)?[ 	]+INFO.*"
     - drop_event:
         when:
           and:
@@ -35,31 +35,40 @@
             to: event.original
         fail_on_error: false
         ignore_missing: true
+    # Remove terminal colour codes, such as the ones around Home Assistant's log lines,
+    # and carriage returns at the end, such as the ones from the SSH add-on
+    - replace:
+        fields:
+          - field: "message"
+            pattern: "\x1b\\[[0-9;]*m|\\r+$"
+            replacement: ""
+        ignore_missing: true
+        fail_on_error: false
     - add_fields:
         when:
           regexp:
-            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[ 	]+DEBUG.*"
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+-][0-9]{2}:?[0-9]{2}|Z)?[ 	]+DEBUG.*"
         target: log
         fields:
           level: "debug"
     - add_fields:
         when:
           regexp:
-            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[ 	]+INF.*"
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+-][0-9]{2}:?[0-9]{2}|Z)?[ 	]+INF.*"
         target: log
         fields:
           level: "info"
     - add_fields:
         when:
           regexp:
-            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[ 	]+WARN.*"
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+-][0-9]{2}:?[0-9]{2}|Z)?[ 	]+WARN.*"
         target: log
         fields:
           level: "warning"
     - add_fields:
         when:
           regexp:
-            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[ 	]+ERR.*"
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+-][0-9]{2}:?[0-9]{2}|Z)?[ 	]+ERR.*"
         target: log
         fields:
           level: "error"
@@ -83,6 +92,31 @@
         target: "service"
         fields:
           type: "Hassio Supervisor"
+    # Services that log as JSON, such as Filebeat itself, put the level in a log.level field
+    - add_fields:
+        when:
+          regexp.message: '^\{"log\.level":"debug"'
+        target: log
+        fields:
+          level: "debug"
+    - add_fields:
+        when:
+          regexp.message: '^\{"log\.level":"info"'
+        target: log
+        fields:
+          level: "info"
+    - add_fields:
+        when:
+          regexp.message: '^\{"log\.level":"warn(ing)?"'
+        target: log
+        fields:
+          level: "warning"
+    - add_fields:
+        when:
+          regexp.message: '^\{"log\.level":"(error|critical|fatal)"'
+        target: log
+        fields:
+          level: "error"
     - add_fields:
         when:
           not.has_fields: [ "log.level" ]
@@ -92,81 +126,81 @@
     - dissect:
         when:
           regexp:
-            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[	]+DEBUG.*"
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+-][0-9]{2}:?[0-9]{2}|Z)?[\t]+DEBUG\t.*"
         field: "message"
-        tokenizer: "%{ignore_this}	DEBUG	%{message}"
+        tokenizer: "%{?ignore_this}	DEBUG	%{message}"
         target_prefix: ""
         overwrite_keys: true
         trim_chars: " \t"
     - dissect:
         when:
           regexp:
-            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[ ]+DEBUG.*"
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+-][0-9]{2}:?[0-9]{2}|Z)?[ ]+DEBUG .*"
         field: "message"
-        tokenizer: "%{ignore_this} DEBUG %{message}"
+        tokenizer: "%{?ignore_this} DEBUG %{message}"
         target_prefix: ""
         overwrite_keys: true
         trim_chars: " \t"
     - dissect:
         when:
           regexp:
-            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[	]+INFO.*"
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+-][0-9]{2}:?[0-9]{2}|Z)?[\t]+INFO\t.*"
         field: "message"
-        tokenizer: "%{ignore_this}	INFO	%{message}"
+        tokenizer: "%{?ignore_this}	INFO	%{message}"
         target_prefix: ""
         overwrite_keys: true
         trim_chars: " \t"
     - dissect:
         when:
           regexp:
-            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[ ]+INFO.*"
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+-][0-9]{2}:?[0-9]{2}|Z)?[ ]+INFO .*"
         field: "message"
-        tokenizer: "%{ignore_this} INFO %{message}"
+        tokenizer: "%{?ignore_this} INFO %{message}"
         target_prefix: ""
         overwrite_keys: true
         trim_chars: " \t"
     - dissect:
         when:
           regexp:
-            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[ ]+INFO:.*"
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+-][0-9]{2}:?[0-9]{2}|Z)?[ ]+INFO:.*"
         field: "message"
-        tokenizer: "%{ignore_this} INFO: %{message}"
+        tokenizer: "%{?ignore_this} INFO: %{message}"
         target_prefix: ""
         overwrite_keys: true
         trim_chars: " \t"
     - dissect:
         when:
           regexp:
-            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[ 	]+WARN.*"
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+-][0-9]{2}:?[0-9]{2}|Z)?[\t]+WARN\t.*"
         field: "message"
-        tokenizer: "%{ignore_this}	WARN	%{message}"
+        tokenizer: "%{?ignore_this}	WARN	%{message}"
         target_prefix: ""
         overwrite_keys: true
         trim_chars: " \t"
     - dissect:
         when:
           regexp:
-            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[ 	]+WARN.*"
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+-][0-9]{2}:?[0-9]{2}|Z)?[ ]+WARNING .*"
         field: "message"
-        tokenizer: "%{ignore_this} WARNING %{message}"
+        tokenizer: "%{?ignore_this} WARNING %{message}"
         target_prefix: ""
         overwrite_keys: true
         trim_chars: " \t"
     - dissect:
         when:
           regexp:
-            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[\t]+ERROR\t.*"
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+-][0-9]{2}:?[0-9]{2}|Z)?[\t]+ERROR\t.*"
         field: "message"
-        tokenizer: "%{ignore_this}	ERROR	%{message}"
+        tokenizer: "%{?ignore_this}	ERROR	%{message}"
         target_prefix: ""
         overwrite_keys: true
         trim_chars: " \t"
     - dissect:
         when:
           regexp:
-            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})? +ERROR .*"
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+-][0-9]{2}:?[0-9]{2}|Z)? +ERROR .*"
         field: "message"
-        tokenizer: "%{ignore_this} ERROR %{message}"
+        tokenizer: "%{?ignore_this} ERROR %{message}"
         target_prefix: ""
         overwrite_keys: true
         trim_chars: " \t"
@@ -211,6 +245,7 @@
           var nameHA = "Home assistant";
           var imageToNameMapping = {
             "ghcr.io/esphome/esphome-hassio": "Add-on ESPHome",
+            "ghcr.io/hassio-addons/ssh": "Add-on SSH",
             "ghcr.io/hassio-addons/ssh/{arch}": "Add-on SSH",
             "ghcr.io/home-assistant/{arch}-hassio-audio": "Hassio Audio",
             "ghcr.io/home-assistant/{arch}-hassio-cli": "Hassio CLI",
@@ -244,9 +279,9 @@
               - regexp.message: ".*hassio_google_drive_backup.*"
               - regexp.message: ".*Loading add-ons from store.*"
               - regexp.message: ".*Fetching update data from https://version.home-assistant.io/stable.json.*"
+    # Drop the routine messages of Filebeat itself, such as its metrics every 30 seconds
     - drop_event:
         when:
           and:
-            - equals.log.level: "unknown"
+            - equals.log.level: "info"
             - equals.service.type: "Add-on Filebeat"
-            - regexp.message: ".*Non-zero metrics in the last 30s.*"
