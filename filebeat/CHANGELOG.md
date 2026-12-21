@@ -1,5 +1,15 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 2.0.2
+
+- Warn when `filebeat.yml` is still in the Home Assistant config folder, because the add-on ignores it.
+- Update the example journald input to the field names of Filebeat 9. Without this, `service.type` is "Unknown" for every entry. If you copied the example, change your `filebeat.journal.input.yml` in the add-on config folder:
+  - In the `dissect` processor that splits the image name, use `field: "container.image.name"` instead of `journald.custom.image_name`, and add `overwrite_keys: true` and the condition `when: contains.container.image.name: ":"`.
+  - Replace `syslog.identifier` with `log.syslog.appname`.
+  - Put the `include_matches` list under a `match:` key, to remove the deprecation warning.
+- The example mapping of image names now works on every architecture and for locally built add-ons, and handles entries that do not come from a container.
+- In the example, filter out routine Supervisor messages and the metrics of Filebeat itself, and recognise the `DEBUG` log level.
+
 ## 2.0.1
 
 - Fix the example journald input, which sent no logs with Filebeat 9. Filebeat 9 passes `include_matches` to journalctl, which only accepts journal field names, so `syslog.priority=1` fails with "Failed to add match … Invalid argument". If you copied the example, replace the three `syslog.priority=N` lines in `filebeat.journal.input.yml` in the add-on config folder with `PRIORITY=N`. The same applies to any other Filebeat field names you use in `include_matches`.

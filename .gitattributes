@@ -1,0 +1,2 @@
+# The add-on runs these in Linux, so keep Linux line endings on every checkout
+*.sh text eol=lf

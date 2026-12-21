@@ -3,18 +3,22 @@
   paths:
     - /var/log/journal
   include_matches:
-    - PRIORITY=1
-    - PRIORITY=2
-    - PRIORITY=3
+    match:
+      - PRIORITY=1
+      - PRIORITY=2
+      - PRIORITY=3
   processors:
     - add_fields:
         target: "host"
         fields:
           name: "homeassistant"
     - dissect:
-        field: "journald.custom.image_name"
+        when:
+          contains.container.image.name: ":"
+        field: "container.image.name"
         tokenizer: "%{name}:%{tag}"
         target_prefix: "container.image"
+        overwrite_keys: true
     - drop_event:
         when:
           and:
@@ -31,6 +35,13 @@
             to: event.original
         fail_on_error: false
         ignore_missing: true
+    - add_fields:
+        when:
+          regexp:
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[ 	]+DEBUG.*"
+        target: log
+        fields:
+          level: "debug"
     - add_fields:
         when:
           regexp:
@@ -54,13 +65,13 @@
           level: "error"
     - add_fields:
         when:
-          equals.syslog.identifier: "systemd-coredump"
+          equals.log.syslog.appname: "systemd-coredump"
         target: log
         fields:
           level: "error"
     - copy_fields:
         when:
-          equals.syslog.identifier: "systemd-coredump"
+          equals.log.syslog.appname: "systemd-coredump"
         fields:
           - from: journald.custom.coredump_comm
             to: service.type
@@ -78,6 +89,24 @@
         target: "log"
         fields:
           level: "unknown"
+    - dissect:
+        when:
+          regexp:
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[	]+DEBUG.*"
+        field: "message"
+        tokenizer: "%{ignore_this}	DEBUG	%{message}"
+        target_prefix: ""
+        overwrite_keys: true
+        trim_chars: " \t"
+    - dissect:
+        when:
+          regexp:
+            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[ ]+DEBUG.*"
+        field: "message"
+        tokenizer: "%{ignore_this} DEBUG %{message}"
+        target_prefix: ""
+        overwrite_keys: true
+        trim_chars: " \t"
     - dissect:
         when:
           regexp:
@@ -164,37 +193,38 @@
           }
           /* Replaces the architecture in an image name by {arch}, so one mapping works on every architecture */
           function normalizeImageName(imageName) {
+            // Journal entries that do not come from a container have no image name
             if (!imageName) {
               return imageName;
             }
-            // Home Assistant Core is named after the machine, e.g. raspberrypi4-64-homeassistant
+            // Home Assistant Core is named after the machine, e.g. qemux86-64-homeassistant
             if (imageName.match(/^ghcr\.io\/home-assistant\/[a-z0-9-]+-homeassistant$/)) {
               return "{machine}-homeassistant";
             }
-            // A locally built add-on is prefixed with the hash of its repository
-            if (imageName.match(/^[0-9a-z]+\/(aarch64|amd64|armhf|armv7|i386)-addon-filebeat$/)) {
-              return "{repository}/{arch}-addon-filebeat";
+            // A locally built add-on is prefixed with the 8-character hash of its repository
+            var local = imageName.match(/^[0-9a-f]{8}\/(aarch64|amd64|armhf|armv7|i386)-addon-(.+)$/);
+            if (local) {
+              return "{repository}/{arch}-addon-" + local[2];
             }
             return imageName.replace(/aarch64|amd64|armhf|armv7|i386/, "{arch}");
           }
           var nameHA = "Home assistant";
           var imageToNameMapping = {
-            "adamoutler/{arch}-hassosargonone": "Add-on ArgonOne",
-            "esphome/esphome-hassio-{arch}": "Add-on ESPHome",
+            "ghcr.io/esphome/esphome-hassio": "Add-on ESPHome",
             "ghcr.io/hassio-addons/ssh/{arch}": "Add-on SSH",
             "ghcr.io/home-assistant/{arch}-hassio-audio": "Hassio Audio",
             "ghcr.io/home-assistant/{arch}-hassio-cli": "Hassio CLI",
             "ghcr.io/home-assistant/{arch}-hassio-dns": "Hassio DNS",
             "ghcr.io/home-assistant/{arch}-hassio-multicast": "Hassio Multicast",
             "ghcr.io/home-assistant/{arch}-hassio-observer": "Hassio Observer",
+            "ghcr.io/home-assistant/{arch}-hassio-supervisor": "Hassio Supervisor",
             "{machine}-homeassistant": nameHA,
-            "homeassistant/{arch}-addon-deconz": "Add-on deCONZ",
             "homeassistant/{arch}-addon-mosquitto": "Add-on Mosquitto broker",
             "homeassistant/{arch}-addon-samba": "Add-on Samba share",
             "homeassistant/{arch}-addon-zwave_js": "Add-on Z-Wave JS",
-            "homeassistant/{arch}-hassio-supervisor": "Hassio Supervisor",
             "sabeechen/hassio-google-drive-backup-{arch}": "Add-on Google Backup",
             "{repository}/{arch}-addon-filebeat": "Add-on Filebeat",
+            "{repository}/{arch}-addon-prometheus_node_exporter": "Add-on Prometheus node exporter",
           }
     - drop_event:
         when:
@@ -204,3 +234,19 @@
             - or:
               - regexp.message: ".*Auth request from 'core_mosquitto' for 'mqtt'.*"
               - regexp.message: ".*Successful login for 'mqtt'.*"
+              - regexp.message: ".*Updating .* information.*"
+              - regexp.message: ".*Host information reload completed.*"
+              - regexp.message: ".*Updated Home Assistant API token.*"
+              - regexp.message: ".*supervisor.resolution.evaluate.*"
+              - regexp.message: ".*supervisor.resolution.check.*"
+              - regexp.message: ".*supervisor.resolution.fixup.*"
+              - regexp.message: ".*supervisor.store.git.*"
+              - regexp.message: ".*hassio_google_drive_backup.*"
+              - regexp.message: ".*Loading add-ons from store.*"
+              - regexp.message: ".*Fetching update data from https://version.home-assistant.io/stable.json.*"
+    - drop_event:
+        when:
+          and:
+            - equals.log.level: "unknown"
+            - equals.service.type: "Add-on Filebeat"
+            - regexp.message: ".*Non-zero metrics in the last 30s.*"

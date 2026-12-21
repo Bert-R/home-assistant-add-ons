@@ -17,6 +17,10 @@ if [ ! -f /config/filebeat.yml ] && [ -f /homeassistant/filebeat.yml ]; then
     shopt -u nullglob
 fi
 
+if [ -f /homeassistant/filebeat.yml ]; then
+    bashio::log.warning "filebeat.yml in the Home Assistant config folder is ignored. The add-on reads its configuration from its own config folder, /addon_configs/${HOSTNAME//-/_} on the host. Delete filebeat.yml and filebeat.*.input.yml from the Home Assistant config folder to remove this warning."
+fi
+
 if [ ! -f /config/filebeat.yml ]; then
     bashio::exit.nok "No filebeat.yml found in the add-on config folder"
 fi
