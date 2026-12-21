@@ -1,9 +1,23 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
-## 1.1.0
+## 2.0.0
 
-- Upgrade to Filebeat 9.6.0
+### Breaking changes
+
+- The configuration now lives in the add-on config folder (`/addon_configs/<repository>_filebeat` on the host) instead of the Home Assistant config folder. Existing configuration is copied there on the first start; after that, edits to the old files have no effect.
+- Filebeat goes from 8.8.0 to 9.6.0. If you wrote your own configuration, check it against the Filebeat 9 breaking changes.
+- The journald input tracks its position in the journal differently, so the first start may send older log entries again.
+
+### Other changes
+
 - Install journalctl, which the journald input requires since Filebeat 8.16
+- Stop Filebeat cleanly when the add-on stops
+- Only pass the Elasticsearch username and password to Filebeat when they are set
+- Verify the checksum of the Filebeat download
+- Pin the base image to Debian Trixie 2026.11.1
+- Make the example configuration work on amd64 too
+- Remove debug output and a duplicate rule in the example configuration
+- Fix the link to the example configuration
 
 ## 1.0.8
 

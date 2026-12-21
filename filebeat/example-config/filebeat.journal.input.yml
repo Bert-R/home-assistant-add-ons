@@ -23,7 +23,7 @@
     - drop_event:
         when:
           and:
-            - equals.container.image.name: "ghcr.io/home-assistant/aarch64-hassio-audio"
+            - regexp.container.image.name: "^ghcr\\.io/home-assistant/[a-z0-9]+-hassio-audio$"
             - regexp.message: "^[DI]: [[]"
     - copy_fields:
         fields:
@@ -108,15 +108,6 @@
     - dissect:
         when:
           regexp:
-            message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[ ]+INFO.*"
-        field: "message"
-        tokenizer: "%{ignore_this} INFO %{message}"
-        target_prefix: ""
-        overwrite_keys: true
-        trim_chars: " \t"
-    - dissect:
-        when:
-          regexp:
             message: ".*([0-9]{2,4}[:-])?[0-9]{1,2}[:-][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.,][0-9]{3})?([+][0-9]{4})?[ 	]+WARN.*"
         field: "message"
         tokenizer: "%{ignore_this}	WARN	%{message}"
@@ -157,9 +148,7 @@
         id: my_filter
         source: >
           function process(event) {
-            var containerName = event.Get("container.image.name")
-            containerName = containerName.match("[0-9a-z]+/aarch64-addon-filebeat") ? "xxxxxxxx/aarch64-addon-filebeat" : containerName;
-            var friendlyName = imageToNameMapping[containerName]
+            var friendlyName = imageToNameMapping[normalizeImageName(event.Get("container.image.name"))]
             if (friendlyName == nameHA) {
               var message = event.Get("message")
               var match = message.match(".*\\[homeassistant\\.components\\.([a-zA-Z_\\-0-9]+).*")
@@ -173,24 +162,39 @@
             }
             event.Put("service.type", friendlyName || "Unknown")
           }
+          /* Replaces the architecture in an image name by {arch}, so one mapping works on every architecture */
+          function normalizeImageName(imageName) {
+            if (!imageName) {
+              return imageName;
+            }
+            // Home Assistant Core is named after the machine, e.g. raspberrypi4-64-homeassistant
+            if (imageName.match(/^ghcr\.io\/home-assistant\/[a-z0-9-]+-homeassistant$/)) {
+              return "{machine}-homeassistant";
+            }
+            // A locally built add-on is prefixed with the hash of its repository
+            if (imageName.match(/^[0-9a-z]+\/(aarch64|amd64|armhf|armv7|i386)-addon-filebeat$/)) {
+              return "{repository}/{arch}-addon-filebeat";
+            }
+            return imageName.replace(/aarch64|amd64|armhf|armv7|i386/, "{arch}");
+          }
           var nameHA = "Home assistant";
           var imageToNameMapping = {
-            "adamoutler/aarch64-hassosargonone": "Add-on ArgonOne",
-            "esphome/esphome-hassio-aarch64": "Add-on ESPHome",
-            "ghcr.io/hassio-addons/ssh/aarch64": "Add-on SSH",
-            "ghcr.io/home-assistant/aarch64-hassio-audio": "Hassio Audio",
-            "ghcr.io/home-assistant/aarch64-hassio-cli": "Hassio CLI",
-            "ghcr.io/home-assistant/aarch64-hassio-dns": "Hassio DNS",
-            "ghcr.io/home-assistant/aarch64-hassio-multicast": "Hassio Multicast",
-            "ghcr.io/home-assistant/aarch64-hassio-observer": "Hassio Observer",
-            "ghcr.io/home-assistant/raspberrypi4-64-homeassistant": nameHA,
-            "homeassistant/aarch64-addon-deconz": "Add-on deCONZ",
-            "homeassistant/aarch64-addon-mosquitto": "Add-on Mosquitto broker",
-            "homeassistant/aarch64-addon-samba": "Add-on Samba share",
-            "homeassistant/aarch64-addon-zwave_js": "Add-on Z-Wave JS",
-            "homeassistant/aarch64-hassio-supervisor": "Hassio Supervisor",
-            "sabeechen/hassio-google-drive-backup-aarch64": "Add-on Google Backup",
-            "xxxxxxxx/aarch64-addon-filebeat": "Add-on Filebeat",
+            "adamoutler/{arch}-hassosargonone": "Add-on ArgonOne",
+            "esphome/esphome-hassio-{arch}": "Add-on ESPHome",
+            "ghcr.io/hassio-addons/ssh/{arch}": "Add-on SSH",
+            "ghcr.io/home-assistant/{arch}-hassio-audio": "Hassio Audio",
+            "ghcr.io/home-assistant/{arch}-hassio-cli": "Hassio CLI",
+            "ghcr.io/home-assistant/{arch}-hassio-dns": "Hassio DNS",
+            "ghcr.io/home-assistant/{arch}-hassio-multicast": "Hassio Multicast",
+            "ghcr.io/home-assistant/{arch}-hassio-observer": "Hassio Observer",
+            "{machine}-homeassistant": nameHA,
+            "homeassistant/{arch}-addon-deconz": "Add-on deCONZ",
+            "homeassistant/{arch}-addon-mosquitto": "Add-on Mosquitto broker",
+            "homeassistant/{arch}-addon-samba": "Add-on Samba share",
+            "homeassistant/{arch}-addon-zwave_js": "Add-on Z-Wave JS",
+            "homeassistant/{arch}-hassio-supervisor": "Hassio Supervisor",
+            "sabeechen/hassio-google-drive-backup-{arch}": "Add-on Google Backup",
+            "{repository}/{arch}-addon-filebeat": "Add-on Filebeat",
           }
     - drop_event:
         when:
