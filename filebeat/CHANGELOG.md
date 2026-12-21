@@ -1,5 +1,10 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 1.1.0
+
+- Upgrade to Filebeat 9.6.0
+- Install journalctl, which the journald input requires since Filebeat 8.16
+
 ## 1.0.8
 
 - Remove debug info

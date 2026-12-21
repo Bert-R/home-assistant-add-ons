@@ -7,10 +7,14 @@ MAINTAINER Bert Roos
 ARG BUILD_ARCH
 ARG BUILD_FROM
 
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends systemd && \
+    rm -rf /var/lib/apt/lists/*
+
 COPY run.sh /
 RUN chmod a+x /run.sh
 
-RUN FILEBEAT_VERSION=8.8.0; \
+RUN FILEBEAT_VERSION=9.6.0; \
     FILEBEAT_ARCH="${BUILD_ARCH}"; \
     if [ "${BUILD_ARCH}" = "aarch64" ]; then FILEBEAT_ARCH="arm64"; fi; \
     if [ "${BUILD_ARCH}" = "amd64" ]; then FILEBEAT_ARCH="x86_64"; fi; \
