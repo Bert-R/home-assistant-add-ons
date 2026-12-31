@@ -1,6 +1,15 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
+  "rebaseWhen": "behind-base-branch",
+  "bumpVersions": [
+    {
+      "name": "Filebeat app version",
+      "filePatterns": ["filebeat/config.yaml"],
+      "matchStrings": ["version: \"(?<version>\\d+\\.\\d+\\.\\d+)\""],
+      "bumpType": "patch"
+    }
+  ],
   "customManagers": [
     {
       "customType": "regex",
