@@ -1,5 +1,13 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+<!-- Renovate uses the two lines below to add an entry for each update. The latest version must come right after them. -->
+<!-- filebeat: 9.6.0 -->
+<!-- base image: trixie-2026.12.0 -->
+
+## 2.0.3
+
+- Update the base images to trixie-2026.12.0
+
 ## 2.0.2
 
 - Warn when `filebeat.yml` is still in the Home Assistant config folder, because the add-on ignores it.
