@@ -1,6 +1,6 @@
 name: "Filebeat"
 description: "Send Home Assistant journal logs to Elasticsearch through Filebeat"
-version: "2.0.3"
+version: "2.0.4"
 slug: "filebeat"
 arch:
   - aarch64
@@ -9,7 +9,7 @@ init: false
 journald: true
 startup: "application"
 map:
-  - type: addon_config
+  - type: app_config
     read_only: false
   - type: homeassistant_config
     read_only: true
