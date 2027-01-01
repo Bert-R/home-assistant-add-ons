@@ -4,6 +4,10 @@
 <!-- filebeat: 9.6.0 -->
 <!-- base image: trixie-2026.12.0 -->
 
+## 2.0.5
+
+- Set the base image in the `Dockerfile` instead of `build.yaml`, to remove a deprecation warning from the Supervisor log. The base image itself is the same.
+
 ## 2.0.4
 
 - Use the new name `app_config` for the config folder mapping, to remove a deprecation warning from the Supervisor log. This needs Supervisor 2026.07.1 or later.

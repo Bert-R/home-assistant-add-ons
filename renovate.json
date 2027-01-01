@@ -29,16 +29,6 @@
     },
     {
       "customType": "regex",
-      "description": "Home Assistant base images in build.yaml, staying on the same Debian release",
-      "managerFilePatterns": ["/(^|/)build\\.yaml$/"],
-      "matchStrings": [
-        "(?<depName>ghcr\\.io/home-assistant/[a-z0-9]+-base-debian):(?<currentValue>[a-z]+-\\d+\\.\\d+\\.\\d+)"
-      ],
-      "datasourceTemplate": "docker",
-      "versioningTemplate": "regex:^(?<compatibility>[a-z]+)-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
-    },
-    {
-      "customType": "regex",
       "description": "Add a changelog entry for a new Filebeat version. depType holds the text up to and including the latest version heading; bumpVersions then raises the version in the new heading",
       "managerFilePatterns": ["/^filebeat/CHANGELOG\\.md$/"],
       "matchStrings": [
@@ -51,22 +41,23 @@
     },
     {
       "customType": "regex",
-      "description": "Add a changelog entry for new base images. depType holds the latest version; bumpVersions then raises the version in the new heading",
+      "description": "Add a changelog entry for a new base image. depType holds the latest version; bumpVersions then raises the version in the new heading",
       "managerFilePatterns": ["/^filebeat/CHANGELOG\\.md$/"],
       "matchStrings": [
         "<!-- base image: (?<currentValue>\\S+) -->\\n\\n## (?<depType>\\d+\\.\\d+\\.\\d+)"
       ],
-      "depNameTemplate": "ghcr.io/home-assistant/amd64-base-debian",
+      "depNameTemplate": "ghcr.io/home-assistant/base-debian",
       "datasourceTemplate": "docker",
       "versioningTemplate": "regex:^(?<compatibility>[a-z]+)-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$",
-      "autoReplaceStringTemplate": "<!-- base image: {{{newValue}}} -->\n\n## {{{depType}}}\n\n- Update the base images to {{{newValue}}}\n\n## {{{depType}}}"
+      "autoReplaceStringTemplate": "<!-- base image: {{{newValue}}} -->\n\n## {{{depType}}}\n\n- Update the base image to {{{newValue}}}\n\n## {{{depType}}}"
     }
   ],
   "packageRules": [
     {
-      "description": "Update the base images of all architectures in one pull request",
-      "matchPackageNames": ["/^ghcr\\.io/home-assistant/.+-base-debian$/"],
-      "groupName": "Home Assistant base images"
+      "description": "Update the base image in the Dockerfile and the changelog in one pull request, staying on the same Debian release",
+      "matchPackageNames": ["ghcr.io/home-assistant/base-debian"],
+      "groupName": "Home Assistant base image",
+      "versioning": "regex:^(?<compatibility>[a-z]+)-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
     }
   ]
 }

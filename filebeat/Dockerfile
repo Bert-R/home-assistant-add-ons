@@ -1,6 +1,4 @@
-ARG BUILD_FROM
-
-FROM $BUILD_FROM
+FROM ghcr.io/home-assistant/base-debian:trixie-2026.12.0
 
 LABEL maintainer="Bert Roos"
 
